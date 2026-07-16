@@ -55,8 +55,10 @@ nothing else to install).
 
 1. The **EN/ES Splitter** button adds itself to the main toolbar the first
    time Calibre starts with the plugin installed (works for CLI installs too,
-   where Calibre's own auto-placement doesn't run). If you ever remove it and
-   want it back: *Preferences → Toolbars & menus → The main toolbar*.
+   where Calibre's own auto-placement doesn't run) — both the normal layout
+   and the one Calibre switches to while an e-reader is connected. If you
+   ever remove it and want it back: *Preferences → Toolbars & menus → The
+   main toolbar / The main toolbar when a device is connected*.
 2. Select one or more books that have an **EPUB** format.
 3. Click **EN/ES Splitter**. A dialog offers the main engine options:
 

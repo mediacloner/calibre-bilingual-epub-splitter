@@ -130,20 +130,28 @@ class BilingualEpubSplitterAction(InterfaceAction):
         Calibre only adds a plugin's button automatically when it is installed
         through the GUI's "Load plugin from file" dialog; `calibre-customize
         -b .` skips that step. genesis() runs before the toolbars are built,
-        so appending our name to the layout pref here shows the button in the
-        same session. One-time (flag in prefs), so removing the button via
-        Preferences → Toolbars later sticks.
+        so appending our name to the layout prefs here shows the button in the
+        same session. Calibre keeps a SEPARATE layout for when an e-reader is
+        connected ('…-device'), and switches to it on connect — the button
+        must be in both or it vanishes exactly when the user plugs in the
+        Kindle. One-time per layout (recorded in prefs), so removing the
+        button via Preferences → Toolbars later sticks.
         """
-        if prefs.get('toolbar_button_added', False):
+        done = list(prefs.get('toolbar_locations_added', ()))
+        todo = [k for k in ('action-layout-toolbar',
+                            'action-layout-toolbar-device')
+                if k not in done]
+        if not todo:
             return
         try:
             from calibre.gui2 import gprefs
-            key = 'action-layout-toolbar'  # the main toolbar, no device
-            actions = list(gprefs.get(key, ()))
-            if self.name not in actions:
-                actions.append(self.name)
-                gprefs[key] = tuple(actions)
-            prefs['toolbar_button_added'] = True
+            for key in todo:
+                actions = list(gprefs.get(key, ()))
+                if self.name not in actions:
+                    actions.append(self.name)
+                    gprefs[key] = tuple(actions)
+                done.append(key)
+            prefs['toolbar_locations_added'] = done
         except Exception:
             pass  # cosmetics must never break startup
 
