@@ -57,27 +57,32 @@ nothing else to install).
    (*Preferences → Toolbars & menus → The main toolbar*). New plugins usually
    land there automatically.
 2. Select one or more books that have an **EPUB** format.
-3. Click **EN/ES Splitter**. A dialog offers the same options as the CLI:
+3. Click **EN/ES Splitter**. A dialog offers the main engine options:
 
    | Option | CLI equivalent | Default |
    |---|---|---|
    | Keep pairs together: Flat / Wrap / None | `--keep-mode` | Flat |
    | Spanish style: Grey / Italic / Both / None | `--es-style` | Grey |
-   | Target chunk length | `--target-words` | 25 words |
-   | Only split paragraphs over | `--min-split-words` | 70 words |
    | ⁂ continuation marker | `--no-split-marker` | On |
+
+   Chunk sizing is not exposed in the dialog; the engine always uses the CLI
+   defaults (`--target-words 25`, `--min-split-words 70`).
 
 4. Choose where the result goes:
    - **Add as a new book** — a new library entry titled `<title> (split)`,
-     original untouched (default), or
-   - **Replace the EPUB format** of the selected book (other formats and
-     metadata untouched).
+     with the same metadata and cover, original untouched (the dialog always
+     starts on this option), or
+   - **Replace the EPUB format** of the selected book. The previous EPUB is
+     kept as an `ORIGINAL_EPUB` backup format (restorable from *Edit metadata
+     → Formats*); other formats and metadata are untouched.
 5. A summary dialog shows what was split/kept/styled per file (click *Show
    details*).
 
-Defaults for all options can be saved under *Preferences → Plugins →
+Defaults for the engine options can be saved under *Preferences → Plugins →
 Bilingual EPUB Splitter → Customize plugin* (the run dialog starts from those
-and remembers your last choices).
+and remembers your last choices). The output destination is deliberately NOT
+remembered — every run starts on "Add as a new book" so a one-off "Replace"
+can never become a silent default.
 
 ## Kindle reminder
 

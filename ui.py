@@ -19,7 +19,7 @@ from calibre.gui2 import error_dialog, info_dialog
 from calibre.gui2.actions import InterfaceAction
 from calibre.ptempfile import PersistentTemporaryFile
 
-from calibre_plugins.bilingual_epub_splitter.config import OptionsForm, prefs
+from calibre_plugins.bilingual_epub_splitter.config import OptionsForm
 from calibre_plugins.bilingual_epub_splitter.splitter import (
     SplitterOptions, process_epub,
 )
@@ -51,14 +51,15 @@ class SplitDialog(QDialog):
         self.rb_replace = QRadioButton(
             'Replace the EPUB format of the selected book', out_box)
         self.rb_replace.setToolTip(
-            'Overwrites only the EPUB format inside the same library entry. '
+            'Overwrites only the EPUB format inside the same library entry; '
+            'the previous EPUB is kept as an ORIGINAL_EPUB backup format. '
             'Other formats and metadata are untouched.')
         out_layout.addWidget(self.rb_new_book)
         out_layout.addWidget(self.rb_replace)
-        if prefs['output_mode'] == 'replace_format':
-            self.rb_replace.setChecked(True)
-        else:
-            self.rb_new_book.setChecked(True)
+        # Always start on the safe choice — deliberately NOT remembered from
+        # the previous run, so a one-off "Replace" can never become a sticky
+        # default that silently overwrites the next book.
+        self.rb_new_book.setChecked(True)
         layout.addWidget(out_box)
 
         note = QLabel(
@@ -81,7 +82,6 @@ class SplitDialog(QDialog):
 
     def save_to_prefs(self):
         self.form.save_to_prefs()
-        prefs['output_mode'] = self.output_mode()
 
 
 class BilingualEpubSplitterAction(InterfaceAction):
@@ -158,10 +158,16 @@ class BilingualEpubSplitterAction(InterfaceAction):
                     unchanged.append(title)
                     continue
                 if output_mode == 'replace_format':
+                    # Keep the pre-replace EPUB as ORIGINAL_EPUB (same safety
+                    # net Calibre's own conversions use), unless a backup from
+                    # an earlier replace already exists — never overwrite that.
+                    if 'ORIGINAL_EPUB' not in (db.formats(book_id) or ()):
+                        db.save_original_format(book_id, 'EPUB')
                     db.add_format(book_id, 'EPUB', out.name, replace=True)
                     replaced.append((book_id, title))
                 else:
-                    mi = db.get_metadata(book_id)
+                    mi = db.get_metadata(book_id, get_cover=True,
+                                         cover_as_data=True)
                     mi.title = (mi.title or title or 'Unknown') + ' (split)'
                     db.add_books([(mi, {'EPUB': out.name})], add_duplicates=True)
                     added.append(title)

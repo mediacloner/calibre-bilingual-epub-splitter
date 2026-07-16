@@ -8,13 +8,11 @@ Plugins (which just edits the saved defaults).
 
 try:
     from qt.core import (
-        QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
-        QWidget,
+        QCheckBox, QComboBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
     )
 except ImportError:  # Calibre 5.x
     from PyQt5.Qt import (
-        QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
-        QWidget,
+        QCheckBox, QComboBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
     )
 
 from calibre.utils.config import JSONConfig
@@ -22,10 +20,9 @@ from calibre.utils.config import JSONConfig
 prefs = JSONConfig('plugins/bilingual_epub_splitter')
 prefs.defaults['keep_mode'] = 'flat'
 prefs.defaults['es_style'] = 'grey'
-prefs.defaults['target_words'] = 25
-prefs.defaults['min_split_words'] = 70
 prefs.defaults['split_marker'] = True
-prefs.defaults['output_mode'] = 'new_book'  # or 'replace_format'
+# Chunk sizing is not exposed in the UI; the engine uses SplitterOptions'
+# defaults (25-word target, only split paragraphs over 70 words).
 
 KEEP_MODES = (
     ('flat', 'Flat — break-avoidance CSS on the paragraphs (safest)',
@@ -62,7 +59,7 @@ def _fill_combo(combo, choices, current):
 
 
 class OptionsForm(QWidget):
-    """The five engine knobs as a form, loaded from / saved to `prefs`."""
+    """The engine knobs as a form, loaded from / saved to `prefs`."""
 
     def __init__(self, parent=None):
         QWidget.__init__(self, parent)
@@ -87,28 +84,6 @@ class OptionsForm(QWidget):
         )
         form.addRow('&Spanish style:', self.es_style)
 
-        self.target_words = QSpinBox(self)
-        self.target_words.setRange(5, 200)
-        self.target_words.setValue(int(prefs['target_words']))
-        self.target_words.setSuffix(' words')
-        self.target_words.setToolTip(
-            'Approximate words per chunk when a long paragraph is split. '
-            '25 = short (default), ~35 = medium, ~12 for a 4-inch e-reader. '
-            'Sentences are never split mid-sentence.'
-        )
-        form.addRow('&Target chunk length:', self.target_words)
-
-        self.min_split_words = QSpinBox(self)
-        self.min_split_words.setRange(10, 1000)
-        self.min_split_words.setValue(int(prefs['min_split_words']))
-        self.min_split_words.setSuffix(' words')
-        self.min_split_words.setToolTip(
-            'Only split an English paragraph when it has MORE than this many '
-            'words (and at least 2 sentences on each side). Lower it on small '
-            'screens so even moderately long pairs fit on one page.'
-        )
-        form.addRow('Only split paragraphs &over:', self.min_split_words)
-
         self.split_marker = QCheckBox(
             'Append a ⁂ continuation marker to non-final English chunks', self)
         self.split_marker.setChecked(bool(prefs['split_marker']))
@@ -123,8 +98,6 @@ class OptionsForm(QWidget):
         return {
             'keep_mode': self.keep_mode.currentData(),
             'es_style': self.es_style.currentData(),
-            'target_words': self.target_words.value(),
-            'min_split_words': self.min_split_words.value(),
             'split_marker': self.split_marker.isChecked(),
         }
 
