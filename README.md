@@ -64,7 +64,7 @@ nothing else to install).
    |---|---|---|
    | Keep pairs together: Flat / Wrap / None | `--keep-mode` | Flat |
    | Spanish style: Grey / Italic / Both / None | `--es-style` | Grey |
-   | Target chunk length | `--target-words` | 25 words |
+   | Chunk length: per-device presets (4″ mini / Kindle / tablet) or Custom… with a specific number | `--target-words` | Kindle — 25 words |
    | ⁂ continuation marker | `--no-split-marker` | On |
 
    The split threshold ("only split paragraphs over N words",

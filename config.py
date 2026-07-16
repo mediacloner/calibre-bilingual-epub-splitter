@@ -8,13 +8,13 @@ Plugins (which just edits the saved defaults).
 
 try:
     from qt.core import (
-        QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
-        QWidget,
+        QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox,
+        QVBoxLayout, QWidget,
     )
 except ImportError:  # Calibre 5.x
     from PyQt5.Qt import (
-        QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
-        QWidget,
+        QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox,
+        QVBoxLayout, QWidget,
     )
 
 from calibre.utils.config import JSONConfig
@@ -39,6 +39,15 @@ KEEP_MODES = (
      'selectors. Use only if flat proves insufficient.'),
     ('none', 'None — split long pairs only',
      'No keep-together pass; a page turn may still separate a pair.'),
+)
+
+# Chunk-length presets, sized per reading device. -1 = "Custom…", which
+# unlocks the spinbox next to the dropdown for a specific number.
+CHUNK_PRESETS = (
+    (12, 'Mini e-reader (4-inch, CrossPoint) — 12 words'),
+    (25, 'Kindle / 6-inch e-reader — 25 words (default)'),
+    (35, 'Tablet / large font — 35 words'),
+    (-1, 'Custom…'),
 )
 
 ES_STYLES = (
@@ -87,17 +96,36 @@ class OptionsForm(QWidget):
         )
         form.addRow('&Spanish style:', self.es_style)
 
-        self.target_words = QSpinBox(self)
+        chunk_row = QWidget(self)
+        chunk_layout = QHBoxLayout(chunk_row)
+        chunk_layout.setContentsMargins(0, 0, 0, 0)
+        self.chunk_preset = QComboBox(chunk_row)
+        for value, label in CHUNK_PRESETS:
+            self.chunk_preset.addItem(label, value)
+        self.chunk_preset.setToolTip(
+            'Approximate words per chunk when a long paragraph is split — '
+            'pick the preset for your reading device, or "Custom…" to type a '
+            'specific number. Only paragraphs about 3× this length are split '
+            'at all, and sentences are never split mid-sentence.'
+        )
+        self.target_words = QSpinBox(chunk_row)
         self.target_words.setRange(5, 200)
-        self.target_words.setValue(int(prefs['target_words']))
         self.target_words.setSuffix(' words')
         self.target_words.setToolTip(
-            'Approximate words per chunk when a long paragraph is split. '
-            '25 = short (default), ~35 = medium, ~12 for a 4-inch e-reader. '
-            'Only paragraphs about 3× this length are split at all, and '
-            'sentences are never split mid-sentence.'
-        )
-        form.addRow('&Target chunk length:', self.target_words)
+            'The specific chunk length, editable when the preset is "Custom…".')
+        chunk_layout.addWidget(self.chunk_preset, 1)
+        chunk_layout.addWidget(self.target_words)
+        form.addRow('&Chunk length:', chunk_row)
+
+        saved_words = int(prefs['target_words'])
+        self.target_words.setValue(saved_words)
+        idx = self.chunk_preset.findData(saved_words)
+        if idx < 0:
+            idx = self.chunk_preset.findData(-1)  # no preset match → Custom…
+        self.chunk_preset.setCurrentIndex(idx)
+        self._chunk_preset_changed()
+        self.chunk_preset.currentIndexChanged.connect(
+            self._chunk_preset_changed)
 
         self.split_marker = QCheckBox(
             'Append a ⁂ continuation marker to non-final English chunks', self)
@@ -108,6 +136,13 @@ class OptionsForm(QWidget):
             'continues into the next pair. English side only, always inline.'
         )
         form.addRow(self.split_marker)
+
+    def _chunk_preset_changed(self):
+        value = self.chunk_preset.currentData()
+        custom = value in (None, -1)
+        self.target_words.setEnabled(custom)
+        if not custom:
+            self.target_words.setValue(int(value))
 
     def option_values(self):
         return {
