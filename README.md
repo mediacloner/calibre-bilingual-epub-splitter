@@ -19,9 +19,12 @@ The plugin runs the same three passes as `split_paragraphs_kindle.py`:
    cumulative word fraction). Every English chunk but the last ends with a
    **⁂** continuation marker. Drop-cap classes are demoted on chunks after the
    first.
-2. **Keep each pair together** with break-avoidance CSS (`flat`, safest) or a
-   `<div class="keeptogether">` wrapper (`wrap`), so a page turn on a Kindle
-   never separates an English chunk from its Spanish translation.
+2. **Keep each pair together**: every EN/ES pair is wrapped in a bare
+   `<div class="keeptogether">` — the class and nothing else, so readers that
+   parse the markup (CrossPoint's Bilingual mode) see it clean. The
+   break-avoidance CSS (`div.keeptogether { page-break-inside: avoid }`) is
+   injected once per chapter, which is how Kindle's KFX engine keeps the pair
+   on one page. (The CLI still offers `--keep-mode flat/none`.)
 3. **De-emphasise the Spanish** (grey / italic / both / none) via an
    `es-tandem` class + one injected stylesheet per chapter — also what the
    CrossPoint e-reader's Bilingual mode keys off.
@@ -64,7 +67,6 @@ nothing else to install).
 
    | Option | CLI equivalent | Default |
    |---|---|---|
-   | Keep pairs together: Flat / Wrap / None | `--keep-mode` | Flat |
    | Spanish style: Grey / Italic / Both / None | `--es-style` | Grey |
    | Chunk length: per-device presets (4″ mini / Kindle / tablet) or Custom… with a specific number | `--target-words` | Kindle — 25 words |
    | ⁂ continuation marker | `--no-split-marker` | On |

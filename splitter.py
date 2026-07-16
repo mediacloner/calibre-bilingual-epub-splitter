@@ -15,9 +15,10 @@ What it does, in three passes over each XHTML file in the EPUB:
    word fraction so the chunks match by content. Drop-cap classes are demoted
    on chunks after the first; every English chunk but the last gets a trailing
    ⁂ continuation marker (optional).
-2. Keep-together pass — every adjacent EN→ES pair is locked together with
-   break-avoidance CSS, either directly on the paragraphs ('flat', safest) or
-   by wrapping the pair in <div class="keeptogether"> ('wrap').
+2. Keep-together pass — every adjacent EN→ES pair is wrapped in a bare
+   <div class="keeptogether"> (class only, no inline style; the break-avoidance
+   CSS is injected once per chapter as a `div.keeptogether` rule). 'flat'
+   (break-avoidance CSS directly on the paragraphs) remains available.
 3. De-emphasis pass — every <p lang="es"> gets an `es-tandem` class and a
    one-line stylesheet is injected per chapter (grey / italic / both / none).
 
@@ -55,6 +56,10 @@ KEEP_AFTER_DECLS = "page-break-after:avoid;break-after:avoid"
 KEEP_BEFORE_DECLS = "page-break-before:avoid;break-before:avoid"
 WRAP_STYLE = "page-break-inside:avoid;break-inside:avoid"
 WRAP_CLASS = "keeptogether"
+# The wrapper div carries ONLY the class (the CrossPoint e-reader keys off
+# clean class="keeptogether" markup); the break-avoidance CSS reaches Kindle
+# through this rule, injected once per chapter.
+WRAP_CSS_RULE = "div.%s { %s }" % (WRAP_CLASS, WRAP_STYLE)
 
 # ⁂ (U+2042 ASTERISM) appended to the end of every English split chunk EXCEPT
 # the last one, so a reader can see a long paragraph was broken into several
@@ -86,8 +91,8 @@ ES_STYLE_CHOICES = ("grey", "italic", "both", "none")
 class SplitterOptions(object):
     """All knobs of the engine in one bag.
 
-    keep_mode        'flat' (CSS on the paragraphs, safest), 'wrap'
-                     (<div class="keeptogether"> around each pair), or 'none'.
+    keep_mode        'wrap' (bare <div class="keeptogether"> around each pair,
+                     default), 'flat' (CSS on the paragraphs), or 'none'.
     es_style         'grey' | 'italic' | 'both' | 'none' — how the Spanish
                      translation is de-emphasised.
     target_words     approx words per chunk when splitting long paragraphs.
@@ -99,7 +104,7 @@ class SplitterOptions(object):
                      chunks of a split paragraph.
     """
 
-    def __init__(self, keep_mode="flat", es_style="grey", target_words=25,
+    def __init__(self, keep_mode="wrap", es_style="grey", target_words=25,
                  min_split_words=None, split_marker=True):
         if keep_mode not in KEEP_MODE_CHOICES:
             raise ValueError("keep_mode must be one of %s" % (KEEP_MODE_CHOICES,))
@@ -589,12 +594,17 @@ def keep_pairs_together_flat(soup):
 
 
 def keep_pairs_together_wrap(soup):
-    """Wrap each EN<p> / ES<p> pair in <div class="keeptogether"> with
-    page-break-inside:avoid. Returns the number of pairs wrapped.
+    """Wrap each EN<p> / ES<p> pair in a bare <div class="keeptogether">.
+
+    The wrapper carries ONLY the class — no inline style — so readers that key
+    off the markup (CrossPoint's Bilingual mode) see clean class-only divs;
+    the page-break-inside:avoid CSS is injected once per file as a
+    `div.keeptogether` stylesheet rule instead. Returns the number of pairs
+    wrapped.
 
     Note: this changes the document structure and may interact with stylesheet
-    rules that rely on `p + p` or `:first-child`/`>` selectors. Prefer the
-    flat mode unless you've confirmed your layout is unaffected.
+    rules that rely on `p + p` or `:first-child`/`>` selectors; the flat mode
+    is available if that bites.
     """
     pairs = 0
     all_p = soup.find_all("p")
@@ -616,7 +626,6 @@ def keep_pairs_together_wrap(soup):
             if not already_wrapped:
                 wrapper = soup.new_tag("div")
                 wrapper["class"] = [WRAP_CLASS]
-                wrapper["style"] = WRAP_STYLE
                 en_p.insert_before(wrapper)
                 wrapper.append(en_p.extract())
                 wrapper.append(es_p.extract())
@@ -626,6 +635,8 @@ def keep_pairs_together_wrap(soup):
             i += 2
         else:
             i += 1
+    if pairs:
+        _install_stylesheet(soup, WRAP_CLASS, WRAP_CSS_RULE)
     return pairs
 
 
@@ -637,14 +648,14 @@ def apply_keep_together(soup, keep_mode):
     return 0
 
 
-def _install_es_stylesheet(soup, es_style):
-    """Add the .es-tandem stylesheet to the document <head>, once.
+def _install_stylesheet(soup, marker, rule):
+    """Add a one-rule <style> to the document <head>, once.
 
-    Idempotent: if a <style> mentioning `es-tandem` is already present (e.g. from
-    a previous run), nothing is added. If the document has no <head> it is created
-    under <html>; if there's no <html> either, we skip (nothing to attach to).
+    Idempotent: if a <style> whose text mentions `marker` is already present
+    (e.g. from a previous run), nothing is added. If the document has no <head>
+    it is created under <html>; if there's no <html> either, we skip (nothing
+    to attach to).
     """
-    decls = _ES_TANDEM_DECLS.get(es_style, _ES_TANDEM_DECLS["grey"])
     head = soup.find("head")
     if head is None:
         html = soup.find("html")
@@ -653,11 +664,16 @@ def _install_es_stylesheet(soup, es_style):
         head = soup.new_tag("head")
         html.insert(0, head)
     for existing in head.find_all("style"):
-        if existing.string and ES_TANDEM_CLASS in existing.string:
+        if existing.string and marker in existing.string:
             return
     style = soup.new_tag("style")
-    style.string = _ES_CSS_TEMPLATE % decls
+    style.string = rule
     head.append(style)
+
+
+def _install_es_stylesheet(soup, es_style):
+    decls = _ES_TANDEM_DECLS.get(es_style, _ES_TANDEM_DECLS["grey"])
+    _install_stylesheet(soup, ES_TANDEM_CLASS, _ES_CSS_TEMPLATE % decls)
 
 
 def apply_es_style(soup, es_style):
@@ -791,7 +807,7 @@ def main(argv=None):
         description="Split long EN/ES paragraph pairs and keep each pair on one page."
     )
     parser.add_argument("target", help="A book.epub file, or a directory of .html/.xhtml files.")
-    parser.add_argument("--keep-mode", choices=list(KEEP_MODE_CHOICES), default="flat")
+    parser.add_argument("--keep-mode", choices=list(KEEP_MODE_CHOICES), default="wrap")
     parser.add_argument("--target-words", type=int, default=25)
     parser.add_argument(
         "--min-split-words", type=int, default=None,

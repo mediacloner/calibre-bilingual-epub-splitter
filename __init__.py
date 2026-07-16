@@ -22,7 +22,7 @@ class BilingualEpubSplitterPlugin(InterfaceActionBase):
     )
     supported_platforms = ['windows', 'osx', 'linux']
     author = 'Alex Sanchez'
-    version = (1, 5, 1)
+    version = (1, 6, 0)
     minimum_calibre_version = (5, 0, 0)
 
     #: The actual GUI plugin; resolved lazily so this module needs no Qt.

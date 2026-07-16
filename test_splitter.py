@@ -108,7 +108,7 @@ def check(name, cond):
         failures.append(name)
 
 
-print("defaults (flat / grey / marker on):")
+print("defaults (wrap / grey / marker on):")
 src, out, stats, log = run(SplitterOptions())
 check("output written", os.path.exists(out))
 check("original untouched", read_chapter(src) == CHAPTER)
@@ -136,14 +136,19 @@ check("no marker on any Spanish chunk",
       all(MARKER not in p.get_text() for p in es_ps))
 check("short pair not split", "A short line." in en_ps[-1].get_text())
 
-check("flat: EN side has page-break-after:avoid",
-      all("page-break-after:avoid" in (p.get("style") or "") for p in en_ps))
-check("flat: ES side has page-break-before:avoid",
-      all("page-break-before:avoid" in (p.get("style") or "") for p in es_ps))
-check("flat: no wrapper divs", not soup.find_all("div", class_="keeptogether"))
+wrappers = soup.find_all("div", class_="keeptogether")
+check("pairs wrapped in keeptogether divs", len(wrappers) >= 2)
+check("each wrapper holds exactly one EN+ES pair",
+      all(len(w.find_all("p")) == 2 for w in wrappers))
+check("wrappers carry ONLY the class, no inline style",
+      all(not w.get("style") and list(w.attrs) == ["class"] for w in wrappers))
+check("no inline page-break styles on the paragraphs",
+      all("page-break" not in (p.get("style") or "") for p in en_ps + es_ps))
 check("es-tandem class on all ES paras",
       all("es-tandem" in (p.get("class") or []) for p in es_ps))
 styles = " ".join(s.get_text() for s in soup.find_all("style"))
+check("keeptogether stylesheet rule injected",
+      "div.keeptogether" in styles and "page-break-inside:avoid" in styles)
 check("grey stylesheet injected", "color: #555;" in styles and "italic" not in styles)
 check("xml declaration preserved", html.lstrip().startswith("<?xml"))
 
@@ -158,17 +163,24 @@ out2 = out + ".2.epub"
 stats2 = process_epub(out, out2, SplitterOptions(), log2)
 check("second run changes nothing", not stats2["changed"] and not os.path.exists(out2))
 
-print("wrap / italic / no marker:")
-src, out, stats, log = run(SplitterOptions(keep_mode="wrap", es_style="italic",
+print("italic / no marker:")
+src, out, stats, log = run(SplitterOptions(es_style="italic",
                                            split_marker=False))
 soup = BeautifulSoup(read_chapter(out), "html.parser")
-wrappers = soup.find_all("div", class_="keeptogether")
-check("pairs wrapped in keeptogether divs", len(wrappers) >= 2)
-check("each wrapper holds exactly one EN+ES pair",
-      all(len(w.find_all("p")) == 2 for w in wrappers))
 check("no ⁂ marker anywhere", MARKER not in soup.get_text())
 styles = " ".join(s.get_text() for s in soup.find_all("style"))
 check("italic stylesheet injected", "font-style: italic;" in styles and "#555" not in styles)
+
+print("flat keep-mode (CLI only):")
+src, out, stats, log = run(SplitterOptions(keep_mode="flat"))
+soup = BeautifulSoup(read_chapter(out), "html.parser")
+en_ps = [p for p in soup.find_all("p") if splitter.is_english_p(p)]
+es_ps = [p for p in soup.find_all("p") if splitter.is_spanish_p(p)]
+check("flat: EN side has page-break-after:avoid",
+      all("page-break-after:avoid" in (p.get("style") or "") for p in en_ps))
+check("flat: ES side has page-break-before:avoid",
+      all("page-break-before:avoid" in (p.get("style") or "") for p in es_ps))
+check("flat: no wrapper divs", not soup.find_all("div", class_="keeptogether"))
 
 print("keep-mode none / es-style none:")
 src, out, stats, log = run(SplitterOptions(keep_mode="none", es_style="none"))

@@ -20,26 +20,11 @@ except ImportError:  # Calibre 5.x
 from calibre.utils.config import JSONConfig
 
 prefs = JSONConfig('plugins/bilingual_epub_splitter')
-prefs.defaults['keep_mode'] = 'flat'
 prefs.defaults['es_style'] = 'grey'
 prefs.defaults['target_words'] = 25
 prefs.defaults['split_marker'] = True
 # The split threshold ("only split paragraphs over N words") is not exposed:
 # SplitterOptions derives it from target_words (~2.8x, so 25 -> 70).
-
-KEEP_MODES = (
-    ('flat', 'Flat — break-avoidance CSS on the paragraphs (safest)',
-     'Adds page-break-after:avoid to the English <p> and page-break-before:avoid '
-     'to its Spanish <p>. No change to the document structure, so it cannot '
-     'disturb existing styling (drop caps, indentation…). Start here.'),
-    ('wrap', 'Wrap — <div class="keeptogether"> around each pair',
-     'Wraps each EN+ES pair in a <div> with page-break-inside:avoid. A stronger '
-     'idiom (and what the CrossPoint e-reader\'s Bilingual mode recognises), but '
-     'the extra <div> can break CSS that relies on p + p or :first-child '
-     'selectors. Use only if flat proves insufficient.'),
-    ('none', 'None — split long pairs only',
-     'No keep-together pass; a page turn may still separate a pair.'),
-)
 
 # Chunk-length presets, sized per reading device. -1 = "Custom…", which
 # unlocks the spinbox next to the dropdown for a specific number. The slug
@@ -78,15 +63,6 @@ class OptionsForm(QWidget):
         QWidget.__init__(self, parent)
         form = QFormLayout(self)
         form.setContentsMargins(0, 0, 0, 0)
-
-        self.keep_mode = QComboBox(self)
-        _fill_combo(self.keep_mode, KEEP_MODES, prefs['keep_mode'])
-        self.keep_mode.setToolTip(
-            'How each English paragraph is locked to its Spanish translation so '
-            'a page turn never separates them. Honoured by the KFX / "Enhanced '
-            'Typesetting" engine on Kindle — always verify in Kindle Previewer.'
-        )
-        form.addRow('&Keep pairs together:', self.keep_mode)
 
         self.es_style = QComboBox(self)
         _fill_combo(self.es_style, ES_STYLES, prefs['es_style'])
@@ -156,8 +132,11 @@ class OptionsForm(QWidget):
         return '%dw' % self.target_words.value()
 
     def option_values(self):
+        # keep_mode is not exposed: every EN/ES pair is always wrapped in a
+        # bare <div class="keeptogether"> (SplitterOptions' default), the
+        # idiom both Kindle (via the injected CSS rule) and the CrossPoint
+        # e-reader's Bilingual mode understand.
         return {
-            'keep_mode': self.keep_mode.currentData(),
             'es_style': self.es_style.currentData(),
             'target_words': self.target_words.value(),
             'split_marker': self.split_marker.isChecked(),
