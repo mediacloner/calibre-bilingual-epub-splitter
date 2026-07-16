@@ -8,11 +8,13 @@ Plugins (which just edits the saved defaults).
 
 try:
     from qt.core import (
-        QCheckBox, QComboBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
+        QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
+        QWidget,
     )
 except ImportError:  # Calibre 5.x
     from PyQt5.Qt import (
-        QCheckBox, QComboBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
+        QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
+        QWidget,
     )
 
 from calibre.utils.config import JSONConfig
@@ -20,9 +22,10 @@ from calibre.utils.config import JSONConfig
 prefs = JSONConfig('plugins/bilingual_epub_splitter')
 prefs.defaults['keep_mode'] = 'flat'
 prefs.defaults['es_style'] = 'grey'
+prefs.defaults['target_words'] = 25
 prefs.defaults['split_marker'] = True
-# Chunk sizing is not exposed in the UI; the engine uses SplitterOptions'
-# defaults (25-word target, only split paragraphs over 70 words).
+# The split threshold ("only split paragraphs over N words") is not exposed:
+# SplitterOptions derives it from target_words (~2.8x, so 25 -> 70).
 
 KEEP_MODES = (
     ('flat', 'Flat — break-avoidance CSS on the paragraphs (safest)',
@@ -84,6 +87,18 @@ class OptionsForm(QWidget):
         )
         form.addRow('&Spanish style:', self.es_style)
 
+        self.target_words = QSpinBox(self)
+        self.target_words.setRange(5, 200)
+        self.target_words.setValue(int(prefs['target_words']))
+        self.target_words.setSuffix(' words')
+        self.target_words.setToolTip(
+            'Approximate words per chunk when a long paragraph is split. '
+            '25 = short (default), ~35 = medium, ~12 for a 4-inch e-reader. '
+            'Only paragraphs about 3× this length are split at all, and '
+            'sentences are never split mid-sentence.'
+        )
+        form.addRow('&Target chunk length:', self.target_words)
+
         self.split_marker = QCheckBox(
             'Append a ⁂ continuation marker to non-final English chunks', self)
         self.split_marker.setChecked(bool(prefs['split_marker']))
@@ -98,6 +113,7 @@ class OptionsForm(QWidget):
         return {
             'keep_mode': self.keep_mode.currentData(),
             'es_style': self.es_style.currentData(),
+            'target_words': self.target_words.value(),
             'split_marker': self.split_marker.isChecked(),
         }
 

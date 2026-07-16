@@ -92,13 +92,15 @@ class SplitterOptions(object):
                      translation is de-emphasised.
     target_words     approx words per chunk when splitting long paragraphs.
     min_split_words  only split an English paragraph with MORE than this many
-                     words (and >= 2 sentences on each side).
+                     words (and >= 2 sentences on each side). None (default)
+                     derives it from target_words (~2.8x, so 25 -> 70): a
+                     paragraph under ~3 chunks' worth isn't worth splitting.
     split_marker     append the ⁂ continuation marker to non-final English
                      chunks of a split paragraph.
     """
 
     def __init__(self, keep_mode="flat", es_style="grey", target_words=25,
-                 min_split_words=70, split_marker=True):
+                 min_split_words=None, split_marker=True):
         if keep_mode not in KEEP_MODE_CHOICES:
             raise ValueError("keep_mode must be one of %s" % (KEEP_MODE_CHOICES,))
         if es_style not in ES_STYLE_CHOICES:
@@ -106,6 +108,8 @@ class SplitterOptions(object):
         self.keep_mode = keep_mode
         self.es_style = es_style
         self.target_words = max(1, int(target_words))
+        if min_split_words is None:
+            min_split_words = round(self.target_words * 2.8)
         self.min_split_words = max(1, int(min_split_words))
         self.split_marker = bool(split_marker)
 
@@ -789,7 +793,10 @@ def main(argv=None):
     parser.add_argument("target", help="A book.epub file, or a directory of .html/.xhtml files.")
     parser.add_argument("--keep-mode", choices=list(KEEP_MODE_CHOICES), default="flat")
     parser.add_argument("--target-words", type=int, default=25)
-    parser.add_argument("--min-split-words", type=int, default=70)
+    parser.add_argument(
+        "--min-split-words", type=int, default=None,
+        help="Only split paragraphs with more than this many words "
+             "(default: ~2.8x --target-words, i.e. 70 at the default 25).")
     parser.add_argument("--es-style", choices=list(ES_STYLE_CHOICES), default="grey")
     parser.add_argument("--no-split-marker", dest="split_marker", action="store_false")
     parser.set_defaults(split_marker=True)

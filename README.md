@@ -63,10 +63,12 @@ nothing else to install).
    |---|---|---|
    | Keep pairs together: Flat / Wrap / None | `--keep-mode` | Flat |
    | Spanish style: Grey / Italic / Both / None | `--es-style` | Grey |
+   | Target chunk length | `--target-words` | 25 words |
    | ⁂ continuation marker | `--no-split-marker` | On |
 
-   Chunk sizing is not exposed in the dialog; the engine always uses the CLI
-   defaults (`--target-words 25`, `--min-split-words 70`).
+   The split threshold ("only split paragraphs over N words",
+   `--min-split-words`) is not a separate control: it follows the chunk
+   length at ~2.8× (25 → 70), so one number tunes both.
 
 4. Choose where the result goes:
    - **Add as a new book** — a new library entry titled `<title> (split)`,
