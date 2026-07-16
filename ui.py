@@ -46,8 +46,7 @@ class SplitDialog(QDialog):
 
         out_box = QGroupBox('Output', self)
         out_layout = QVBoxLayout(out_box)
-        self.rb_new_book = QRadioButton(
-            'Add the result as a new book: "<title> (split)" — original untouched', out_box)
+        self.rb_new_book = QRadioButton('', out_box)
         self.rb_replace = QRadioButton(
             'Replace the EPUB format of the selected book', out_box)
         self.rb_replace.setToolTip(
@@ -60,6 +59,13 @@ class SplitDialog(QDialog):
         # the previous run, so a one-off "Replace" can never become a sticky
         # default that silently overwrites the next book.
         self.rb_new_book.setChecked(True)
+
+        # The new-book label previews the actual title suffix, live.
+        self._update_new_book_label()
+        self.form.chunk_preset.currentIndexChanged.connect(
+            self._update_new_book_label)
+        self.form.target_words.valueChanged.connect(
+            self._update_new_book_label)
         layout.addWidget(out_box)
 
         note = QLabel(
@@ -76,6 +82,14 @@ class SplitDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def _update_new_book_label(self):
+        self.rb_new_book.setText(
+            'Add the result as a new book: "<title>%s" — original untouched'
+            % self.title_suffix())
+
+    def title_suffix(self):
+        return ' (split %s)' % self.form.chunk_suffix()
 
     def output_mode(self):
         return 'replace_format' if self.rb_replace.isChecked() else 'new_book'
@@ -164,6 +178,7 @@ class BilingualEpubSplitterAction(InterfaceAction):
         dialog.save_to_prefs()
         opts = SplitterOptions(**dialog.form.option_values())
         output_mode = dialog.output_mode()
+        title_suffix = dialog.title_suffix()
 
         log = []
         added, replaced, unchanged, failed = [], [], [], []
@@ -192,7 +207,7 @@ class BilingualEpubSplitterAction(InterfaceAction):
                 else:
                     mi = db.get_metadata(book_id, get_cover=True,
                                          cover_as_data=True)
-                    mi.title = (mi.title or title or 'Unknown') + ' (split)'
+                    mi.title = (mi.title or title or 'Unknown') + title_suffix
                     db.add_books([(mi, {'EPUB': out.name})], add_duplicates=True)
                     added.append(title)
             except Exception:

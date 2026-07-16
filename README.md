@@ -72,9 +72,11 @@ nothing else to install).
    length at ~2.8× (25 → 70), so one number tunes both.
 
 4. Choose where the result goes:
-   - **Add as a new book** — a new library entry titled `<title> (split)`,
-     with the same metadata and cover, original untouched (the dialog always
-     starts on this option), or
+   - **Add as a new book** — a new library entry with the same metadata and
+     cover, original untouched (the dialog always starts on this option). The
+     title records the chunk preset used: `<title> (split 4inch)`,
+     `(split kindle)`, `(split tablet)`, or e.g. `(split 18w)` for a custom
+     number — so you can tell apart versions made for different devices. Or,
    - **Replace the EPUB format** of the selected book. The previous EPUB is
      kept as an `ORIGINAL_EPUB` backup format (restorable from *Edit metadata
      → Formats*); other formats and metadata are untouched.

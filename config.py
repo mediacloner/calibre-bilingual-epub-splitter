@@ -42,12 +42,13 @@ KEEP_MODES = (
 )
 
 # Chunk-length presets, sized per reading device. -1 = "Custom…", which
-# unlocks the spinbox next to the dropdown for a specific number.
+# unlocks the spinbox next to the dropdown for a specific number. The slug
+# is appended to the new book's title, e.g. "<title> (split 4inch)".
 CHUNK_PRESETS = (
-    (12, 'Mini e-reader (4-inch, CrossPoint) — 12 words'),
-    (25, 'Kindle / 6-inch e-reader — 25 words (default)'),
-    (35, 'Tablet / large font — 35 words'),
-    (-1, 'Custom…'),
+    (12, '4inch', 'Mini e-reader (4-inch, CrossPoint) — 12 words'),
+    (25, 'kindle', 'Kindle / 6-inch e-reader — 25 words (default)'),
+    (35, 'tablet', 'Tablet / large font — 35 words'),
+    (-1, None, 'Custom…'),
 )
 
 ES_STYLES = (
@@ -100,7 +101,7 @@ class OptionsForm(QWidget):
         chunk_layout = QHBoxLayout(chunk_row)
         chunk_layout.setContentsMargins(0, 0, 0, 0)
         self.chunk_preset = QComboBox(chunk_row)
-        for value, label in CHUNK_PRESETS:
+        for value, _slug, label in CHUNK_PRESETS:
             self.chunk_preset.addItem(label, value)
         self.chunk_preset.setToolTip(
             'Approximate words per chunk when a long paragraph is split — '
@@ -143,6 +144,16 @@ class OptionsForm(QWidget):
         self.target_words.setEnabled(custom)
         if not custom:
             self.target_words.setValue(int(value))
+
+    def chunk_suffix(self):
+        """Short tag naming the chunk length, used in the new book's title:
+        the preset slug ('4inch', 'kindle', 'tablet') or e.g. '18w' for
+        Custom."""
+        value = self.chunk_preset.currentData()
+        for v, slug, _label in CHUNK_PRESETS:
+            if slug and v == value:
+                return slug
+        return '%dw' % self.target_words.value()
 
     def option_values(self):
         return {
