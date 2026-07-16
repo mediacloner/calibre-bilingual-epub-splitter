@@ -19,7 +19,7 @@ from calibre.gui2 import error_dialog, info_dialog
 from calibre.gui2.actions import InterfaceAction
 from calibre.ptempfile import PersistentTemporaryFile
 
-from calibre_plugins.bilingual_epub_splitter.config import OptionsForm
+from calibre_plugins.bilingual_epub_splitter.config import OptionsForm, prefs
 from calibre_plugins.bilingual_epub_splitter.splitter import (
     SplitterOptions, process_epub,
 )
@@ -96,6 +96,7 @@ class BilingualEpubSplitterAction(InterfaceAction):
     action_type = 'current'
 
     def genesis(self):
+        self._ensure_toolbar_button()
         self.qaction.triggered.connect(self.split_selected)
         self.menu = QMenu(self.gui)
         self.create_menu_action(
@@ -108,6 +109,29 @@ class BilingualEpubSplitterAction(InterfaceAction):
             'Customize plugin…', icon='config.png',
             triggered=self.show_configuration)
         self.qaction.setMenu(self.menu)
+
+    def _ensure_toolbar_button(self):
+        """Put our button on the main toolbar the first time the plugin loads.
+
+        Calibre only adds a plugin's button automatically when it is installed
+        through the GUI's "Load plugin from file" dialog; `calibre-customize
+        -b .` skips that step. genesis() runs before the toolbars are built,
+        so appending our name to the layout pref here shows the button in the
+        same session. One-time (flag in prefs), so removing the button via
+        Preferences → Toolbars later sticks.
+        """
+        if prefs.get('toolbar_button_added', False):
+            return
+        try:
+            from calibre.gui2 import gprefs
+            key = 'action-layout-toolbar'  # the main toolbar, no device
+            actions = list(gprefs.get(key, ()))
+            if self.name not in actions:
+                actions.append(self.name)
+                gprefs[key] = tuple(actions)
+            prefs['toolbar_button_added'] = True
+        except Exception:
+            pass  # cosmetics must never break startup
 
     def show_configuration(self):
         self.interface_action_base_plugin.do_user_config(self.gui)
